@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `run` in config.json: shell commands Ember runs when red turns on or off,
+  such as switching an app to a theme that reads well in red.
+
 ## 1.2 (2026-11-01)
 
 - Settings move to `~/.config/ember/config.json`, outside the repository, so

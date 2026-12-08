@@ -60,10 +60,27 @@ import Testing
             #"exclusions[0]: unknown key "until""#
         ),
         (#"{ "fadeSeconds": 60 }"#, "fadeSeconds: must be a number from 0 to 10"),
+        (#"{ "run": "t3 theme set x" }"#, "run: must be an object"),
+        (#"{ "run": { "on": "x" } }"#, #"run: unknown key "on""#),
+        (#"{ "run": { "red": "  " } }"#, "run.red: must be a shell command"),
+        (#"{ "run": { "normal": ["t3"] } }"#, "run.normal: must be a shell command"),
     ])
     func badConfigNamesTheProblem(json: String, expected: String) {
         let message = problem(json)
         #expect(message?.contains(expected) == true, "got: \(message ?? "no error")")
+    }
+
+    @Test func runCommandsAreOptionalAndPerState() throws {
+        #expect(try parse("{}").commands == .none)
+        let config = try parse(#"{ "run": { "red": "night", "normal": "day" } }"#)
+        #expect(config.commands.command(whenRed: true) == "night")
+        #expect(config.commands.command(whenRed: false) == "day")
+        #expect(try parse(#"{ "run": { "red": "night" } }"#).commands == StateCommands(red: "night"))
+    }
+
+    @Test func summaryListsRunCommands() throws {
+        let summary = try parse(#"{ "run": { "red": "night", "normal": "day" } }"#).summary
+        #expect(summary.hasSuffix("when red turns on, run: night\nwhen red turns off, run: day"))
     }
 
     @Test func daysAreCaseInsensitive() throws {
