@@ -9,17 +9,21 @@ import Foundation
 ///         { "name": "Standup", "days": ["mon", "tue", "wed", "thu", "fri"],
 ///           "from": "21:00", "to": "22:00" }
 ///       ],
-///       "fadeSeconds": 0.6
+///       "fadeSeconds": 0.6,
+///       "run": { "red": "~/bin/night-theme", "normal": "~/bin/day-theme" }
 ///     }
 public struct Config: Equatable, Sendable {
     /// When the schedule turns red on, and the times it keeps red off.
     public var schedule: Schedule
     /// How long red takes to fade in or out. 0 switches instantly.
     public var fadeSeconds: Double
+    /// Shell commands to run when red turns on or off.
+    public var commands: StateCommands
 
-    public init(schedule: Schedule, fadeSeconds: Double) {
+    public init(schedule: Schedule, fadeSeconds: Double, commands: StateCommands = .none) {
         self.schedule = schedule
         self.fadeSeconds = fadeSeconds
+        self.commands = commands
     }
 
     /// Red from 8 PM to 7 AM, no exclusions, 0.6 s fades.
@@ -38,7 +42,7 @@ public struct Config: Equatable, Sendable {
             throw ConfigError("not valid JSON (\(error.localizedDescription))")
         }
         guard let root = json as? [String: Any] else { throw ConfigError("the top level must be an object { … }") }
-        try requireOnly(["red", "exclusions", "fadeSeconds"], in: root, at: "")
+        try requireOnly(["red", "exclusions", "fadeSeconds", "run"], in: root, at: "")
 
         var red = standard.schedule.red
         if let value = root["red"] {
@@ -61,7 +65,20 @@ public struct Config: Equatable, Sendable {
             fadeSeconds = number.doubleValue
         }
 
-        return Config(schedule: Schedule(red: red, exclusions: exclusions), fadeSeconds: fadeSeconds)
+        var commands = StateCommands.none
+        if let value = root["run"] {
+            guard let object = value as? [String: Any] else {
+                throw ConfigError("run: must be an object like { \"red\": \"…\", \"normal\": \"…\" }")
+            }
+            try requireOnly(["red", "normal"], in: object, at: "run")
+            commands = StateCommands(
+                red: try command(object["red"], at: "run.red"),
+                normal: try command(object["normal"], at: "run.normal")
+            )
+        }
+
+        return Config(
+            schedule: Schedule(red: red, exclusions: exclusions), fadeSeconds: fadeSeconds, commands: commands)
     }
 
     // MARK: - Pieces
@@ -110,12 +127,41 @@ public struct Config: Equatable, Sendable {
         return time
     }
 
+    private static func command(_ value: Any?, at path: String) throws -> String? {
+        guard let value else { return nil }
+        guard let text = value as? String, !text.trimmingCharacters(in: .whitespaces).isEmpty else {
+            throw ConfigError("\(path): must be a shell command in a string, such as \"~/bin/night-theme\"")
+        }
+        return text
+    }
+
     private static func requireOnly(_ allowed: Set<String>, in object: [String: Any], at path: String) throws {
         if let unknown = object.keys.sorted().first(where: { !allowed.contains($0) }) {
             let place = path.isEmpty ? "" : "\(path): "
             throw ConfigError(
                 "\(place)unknown key \"\(unknown)\"; allowed: \(allowed.sorted().joined(separator: ", "))")
         }
+    }
+}
+
+/// Shell commands from config.json's `run`, such as switching an app to a
+/// theme that reads well in red. Ember runs each with `/bin/sh -c`.
+public struct StateCommands: Equatable, Sendable {
+    /// Run when red turns on.
+    public var red: String?
+    /// Run when red turns off, including when Ember quits.
+    public var normal: String?
+
+    public init(red: String? = nil, normal: String? = nil) {
+        self.red = red
+        self.normal = normal
+    }
+
+    public static let none = StateCommands()
+
+    /// The command for a state, or nil when there is none.
+    public func command(whenRed isRed: Bool) -> String? {
+        isRed ? red : normal
     }
 }
 
@@ -137,6 +183,8 @@ extension Config {
             lines.append("off \(span(exclusion.window)) on \(days(exclusion.days)) for \(exclusion.name)")
         }
         lines.append("fade \(fadeSeconds) s")
+        if let red = commands.red { lines.append("when red turns on, run: \(red)") }
+        if let normal = commands.normal { lines.append("when red turns off, run: \(normal)") }
         return lines.joined(separator: "\n")
     }
 }

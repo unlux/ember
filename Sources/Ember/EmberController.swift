@@ -18,6 +18,7 @@ final class EmberController {
     private let defaults: UserDefaults
     private let gamma: GammaController
     private let fader: Fader
+    private let commands: StateCommandRunner
 
     private(set) var isRed = false
     private(set) var redness: Double
@@ -37,6 +38,7 @@ final class EmberController {
         self.defaults = defaults
         self.gamma = gamma
         self.fader = Fader(gamma: gamma)
+        self.commands = StateCommandRunner(commands: config.commands)
         defaults.register(defaults: [Key.redness: 1.0, Key.followsSchedule: true])
         redness = defaults.double(forKey: Key.redness)
         followsSchedule = defaults.bool(forKey: Key.followsSchedule)
@@ -48,6 +50,9 @@ final class EmberController {
         } else if defaults.bool(forKey: Key.red) {
             setRed(true)
         }
+        // At launch, run the command for the starting state even when red
+        // stays off, so whatever it controls matches the screen.
+        commands.report(red: isRed)
         // Every 10 seconds, so an exclusion starts within 10 s of its time.
         // Each check is a few integer comparisons.
         scheduleTimer = repeatingTimer(every: 10, tolerance: 2) { $0.checkSchedule() }
@@ -67,6 +72,7 @@ final class EmberController {
         stopWatchdog()
         scheduleTimer?.invalidate()
         gamma.restore()
+        commands.reportFinal(red: false)
     }
 
     func toggle() {
@@ -78,6 +84,7 @@ final class EmberController {
         defaults.set(on, forKey: Key.red)
         fader.fade(to: on ? .redness(redness) : nil, duration: animated ? config.fadeSeconds : 0)
         if on { startWatchdog() } else { stopWatchdog() }
+        commands.report(red: on)
         onChange?()
     }
 

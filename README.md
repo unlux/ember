@@ -50,8 +50,29 @@ mkdir -p ~/.config/ember && cp config.example.json ~/.config/ember/config.json
 }
 ```
 
-Times are 24-hour, in your Mac's time zone. Every key is optional. Check
-the file, then restart Ember:
+Times are 24-hour, in your Mac's time zone. Every key is optional.
+
+To have other apps follow Ember, add `run` with a shell command for each
+state. Ember runs `red` when red turns on, by click or schedule, and
+`normal` when it turns off or Ember quits. At launch it runs the one for the
+starting state. For example, to switch T3 Code to a theme built for red
+light:
+
+```json
+"run": {
+  "red": "~/.t3/bin/t3 theme set ember-night",
+  "normal": "~/.t3/bin/t3 theme set catppuccin-mocha"
+}
+```
+
+Commands run one at a time, with no terminal, and get 30 seconds. Ember
+logs each run and any failure:
+
+```bash
+/usr/bin/log show --last 1h --info --predicate 'subsystem == "dev.unlux.ember" && category == "run"'
+```
+
+Check the file, then restart Ember:
 
 ```bash
 /Applications/Ember.app/Contents/MacOS/Ember --check-config
