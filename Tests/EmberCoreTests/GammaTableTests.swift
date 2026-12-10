@@ -52,4 +52,55 @@ import Testing
     @Test func differentLengthsNeverMatch() {
         #expect(!GammaTable.linear(count: 8).matches(GammaTable.linear(count: 9)))
     }
+
+    // A brightness app dimming a monitor without DDC writes the table scaled
+    // by its level. Ember has to recognise that and keep red at that level.
+
+    @Test func scaleFindsAUniformDim() throws {
+        let curve: [Float] = (0..<256).map { pow(Float($0) / 255, 2.2) }
+        let baseline = try #require(GammaTable(red: curve, green: curve, blue: curve))
+        let level = try #require(baseline.scale(of: baseline.scaled(by: 0.4375)))
+        #expect(abs(level - 0.4375) < 0.0001)
+    }
+
+    @Test func scaleOfTheSameTableIsFull() {
+        let baseline = GammaTable.linear(count: 256)
+        #expect(baseline.scale(of: baseline) == 1)
+    }
+
+    @Test func scaleRejectsAChangeThatIsNotUniform() throws {
+        let baseline = GammaTable.linear(count: 256)
+        let warmer = baseline.tinted(by: Tint(red: 1, green: 0.8, blue: 0.5))
+        #expect(baseline.scale(of: warmer) == nil)
+        // Ember's own red is not a dim of the normal table.
+        #expect(baseline.scale(of: baseline.tinted(by: .redness(1))) == nil)
+    }
+
+    @Test func scaleRejectsBrighterTablesAndOtherLengths() throws {
+        let half = GammaTable.linear(count: 8).scaled(by: 0.5)
+        #expect(half.scale(of: GammaTable.linear(count: 8)) == nil)
+        #expect(GammaTable.linear(count: 8).scale(of: GammaTable.linear(count: 9)) == nil)
+    }
+
+    @Test(arguments: [0.25, 0.5, 0.9375])
+    func dimLevelReadsAnotherAppsDimOfTheRedTable(level: Double) throws {
+        let baseline = GammaTable.linear(count: 256)
+        let dimmedRed = baseline.tinted(by: .redness(1)).scaled(by: Float(level))
+        let found = try #require(baseline.dimLevel(of: dimmedRed, tint: .redness(1)))
+        #expect(abs(found - Float(level)) < 0.0001)
+    }
+
+    @Test func dimLevelReadsADimOfTheNormalTableWhileRedIsOn() throws {
+        // The app scales its own copy of the normal table, wiping the red.
+        let baseline = GammaTable.linear(count: 256)
+        let found = try #require(baseline.dimLevel(of: baseline.scaled(by: 0.5), tint: .redness(0.7)))
+        #expect(abs(found - 0.5) < 0.0001)
+    }
+
+    @Test func dimLevelIgnoresUnrelatedTablesAndNearBlack() {
+        let baseline = GammaTable.linear(count: 256)
+        let other = baseline.tinted(by: Tint(red: 0.3, green: 1, blue: 1))
+        #expect(baseline.dimLevel(of: other, tint: .redness(1)) == nil)
+        #expect(baseline.dimLevel(of: baseline.scaled(by: 0), tint: nil) == nil)
+    }
 }

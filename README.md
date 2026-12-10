@@ -98,6 +98,13 @@ normal tables whenever Ember quits, even if it crashes.
 Night Shift doesn't conflict with Ember; the two stack. At 100% redness,
 Night Shift has nothing left to change.
 
+Brightness apps such as Vorssaint, MonitorControl or Lunar change most
+external monitors over DDC, which never touches the colour table. On a
+monitor DDC can't reach, often one on an HDMI adapter, they dim by scaling
+the colour table instead. Ember spots that and keeps red at the dimmed
+level. The app's change shows for up to half a second before Ember puts
+red back.
+
 On some Macs, macOS 26 and later ignore colour-table changes on the
 built-in screen (Apple bugs FB18559786, FB19136488, FB22273730). Turning
 off automatic brightness in System Settings > Displays helps on many of

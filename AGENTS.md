@@ -13,6 +13,9 @@ agent.
 - **Baseline**: a display's normal colour table, which every tint scales.
 - **Exclusion**: a recurring time the schedule keeps red off, such as a
   meeting.
+- **Dim level**: the factor another app (a brightness app on a monitor
+  without DDC) has scaled a display's table by. `GammaController` keeps red,
+  and the normal colours after red, at that level instead of undoing it.
 
 ## Where a change goes
 
