@@ -42,6 +42,50 @@ public struct GammaTable: Equatable, Sendable {
         return same(red, other.red) && same(green, other.green) && same(blue, other.blue)
     }
 
+    /// The table with every entry in every channel multiplied by `level`
+    /// (clamped to 0...1). This is how a brightness app dims a display it
+    /// can't reach over DDC.
+    public func scaled(by level: Float) -> GammaTable {
+        tinted(by: Tint(red: level, green: level, blue: level))
+    }
+
+    /// If `other` is this table with every entry in every channel multiplied
+    /// by one factor in 0...1, returns that factor; otherwise nil.
+    public func scale(of other: GammaTable, tolerance: Float = 0.004) -> Float? {
+        guard count == other.count else { return nil }
+        let pairs = [(red, other.red), (green, other.green), (blue, other.blue)]
+        var dot: Float = 0
+        var norm: Float = 0
+        for (mine, theirs) in pairs {
+            for (a, b) in zip(mine, theirs) {
+                dot += a * b
+                norm += a * a
+            }
+        }
+        guard norm > 0 else { return nil }
+        let factor = dot / norm
+        guard factor >= -tolerance, factor <= 1 + tolerance else { return nil }
+        let level = min(max(factor, 0), 1)
+        for (mine, theirs) in pairs where !zip(mine, theirs).allSatisfy({ abs($0 * level - $1) <= tolerance }) {
+            return nil
+        }
+        return level
+    }
+
+    /// The brightness another app has set on this display (`self` is its
+    /// baseline), when `shown` is the baseline or Ember's `tint` of it
+    /// multiplied by a single factor. Returns nil when `shown` is some
+    /// other table, and for near-black tables, which a display can report
+    /// for a moment during sleep or wake.
+    public func dimLevel(of shown: GammaTable, tint: Tint?) -> Float? {
+        let level = tint.flatMap { tinted(by: $0).scale(of: shown) } ?? scale(of: shown)
+        guard let level, level >= Self.minimumDimLevel else { return nil }
+        return level
+    }
+
+    /// Below this, a scaled table is treated as a glitch, not a brightness.
+    public static let minimumDimLevel: Float = 0.02
+
     /// A straight-line table, which is what a Mac without a custom profile
     /// reports. Used by tests.
     static func linear(count: Int) -> GammaTable {

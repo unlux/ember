@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Red keeps the brightness another app sets by dimming a monitor's colour
+  table, such as Vorssaint or a similar app on a monitor it can't reach over
+  DDC. Before, Ember undid the dimming within 3 seconds and the screen
+  flashed out of red on every brightness key press. Turning red off keeps
+  that brightness too, and Ember now checks the tables twice a second.
 - `run` in config.json: shell commands Ember runs when red turns on or off,
   such as switching an app to a theme that reads well in red.
 

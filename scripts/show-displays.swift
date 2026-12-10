@@ -18,9 +18,15 @@ for id in ids.prefix(Int(count)) {
         print("display \(id): no readable table")
         continue
     }
-    // The top entry is what white becomes. Normal: 1.00 1.00 1.00.
+    // The top entry is what white becomes. Normal: 1.00 1.00 1.00. A
+    // brightness app dimming the display scales all three, so judge the
+    // colour by green and blue relative to red.
     let top = Int(n) - 1
-    let state = g[top] > 0.99 && b[top] > 0.99 ? "normal" : (g[top] < 0.01 && b[top] < 0.01 ? "full red" : "tinted")
+    let white = max(r[top], 0.0001)
+    let green = g[top] / white
+    let blue = b[top] / white
+    var state = green > 0.99 && blue > 0.99 ? "normal" : (green < 0.01 && blue < 0.01 ? "full red" : "tinted")
+    if r[top] < 0.99 { state += String(format: ", dimmed to %.0f%%", r[top] * 100) }
     let builtIn = CGDisplayIsBuiltin(id) != 0 ? " (built-in)" : ""
     print(
         String(

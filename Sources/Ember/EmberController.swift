@@ -130,12 +130,14 @@ final class EmberController {
         if scheduled != isRed { setRed(scheduled) }
     }
 
-    /// While red is on, check every few seconds that every display still
-    /// shows it (after sleep, a monitor reconnect, a display glitch) and put
-    /// it back if not. Reads only; writes only on a mismatch.
+    /// While red is on, check twice a second that every display still shows
+    /// it (after sleep, a monitor reconnect, a display glitch, a brightness
+    /// app rewriting the table) and put it back if not. Reads only; writes
+    /// only on a mismatch. macOS sends no notice when another app changes a
+    /// table, so this interval is how long such a change stays on screen.
     private func startWatchdog() {
         stopWatchdog()
-        watchdog = repeatingTimer(every: 3, tolerance: 1) { $0.gamma.enforce() }
+        watchdog = repeatingTimer(every: 0.5, tolerance: 0.1) { $0.gamma.enforce() }
     }
 
     private func stopWatchdog() {
