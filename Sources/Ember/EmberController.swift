@@ -52,7 +52,7 @@ final class EmberController {
         }
         // At launch, run the command for the starting state even when red
         // stays off, so whatever it controls matches the screen.
-        commands.report(red: isRed)
+        commands.report(red: isRed, redness: redness)
         // Every 10 seconds, so an exclusion starts within 10 s of its time.
         // Each check is a few integer comparisons.
         scheduleTimer = repeatingTimer(every: 10, tolerance: 2) { $0.checkSchedule() }
@@ -72,7 +72,7 @@ final class EmberController {
         stopWatchdog()
         scheduleTimer?.invalidate()
         gamma.restore()
-        commands.reportFinal(red: false)
+        commands.reportFinal(red: false, redness: redness)
     }
 
     func toggle() {
@@ -84,7 +84,7 @@ final class EmberController {
         defaults.set(on, forKey: Key.red)
         fader.fade(to: on ? .redness(redness) : nil, duration: animated ? config.fadeSeconds : 0)
         if on { startWatchdog() } else { stopWatchdog() }
-        commands.report(red: on)
+        commands.report(red: on, redness: redness)
         onChange?()
     }
 
@@ -95,6 +95,7 @@ final class EmberController {
         if isRed {
             fader.cancel()
             gamma.show(.redness(redness))
+            commands.report(red: true, redness: redness)
             onChange?()
         } else {
             setRed(true, animated: false)
@@ -110,10 +111,12 @@ final class EmberController {
     }
 
     /// After wake: the clock may have passed a scheduled change while asleep,
-    /// and the window server may have reset the tables.
+    /// the window server may have reset the tables, and a device a `run`
+    /// command controls (such as a mouse light) may have lost power.
     func handleWake() {
         checkSchedule()
         gamma.enforce()
+        commands.rerun()
     }
 
     /// The next time the schedule switches red on or off, for the menu.

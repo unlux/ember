@@ -70,6 +70,21 @@ import Testing
         #expect(message?.contains(expected) == true, "got: \(message ?? "no error")")
     }
 
+    @Test func commandEnvironmentDescribesRed() {
+        let env = StateCommands.environment(red: true, redness: 0.6, at: Date(timeIntervalSince1970: 1_700_000_000.25))
+        #expect(env["EMBER_STATE"] == "red")
+        #expect(env["EMBER_REDNESS"] == "0.600")
+        #expect(env["EMBER_TINT"] == "1.000 0.585 0.250")
+        #expect(env["EMBER_TIME_MS"] == "1700000000250")
+    }
+
+    @Test func commandEnvironmentIsNeutralWhenRedIsOff() {
+        let env = StateCommands.environment(red: false, redness: 1, at: Date(timeIntervalSince1970: 0))
+        #expect(env["EMBER_STATE"] == "normal")
+        #expect(env["EMBER_REDNESS"] == "1.000")
+        #expect(env["EMBER_TINT"] == "1.000 1.000 1.000")
+    }
+
     @Test func runCommandsAreOptionalAndPerState() throws {
         #expect(try parse("{}").commands == .none)
         let config = try parse(#"{ "run": { "red": "night", "normal": "day" } }"#)

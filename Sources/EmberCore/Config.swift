@@ -163,6 +163,27 @@ public struct StateCommands: Equatable, Sendable {
     public func command(whenRed isRed: Bool) -> String? {
         isRed ? red : normal
     }
+
+    /// Variables Ember adds to each command's environment, so a command can
+    /// match the screen (for example, a mouse light in the same colour):
+    ///
+    /// - `EMBER_STATE`: `red` or `normal`
+    /// - `EMBER_REDNESS`: the slider, `0.000` to `1.000`
+    /// - `EMBER_TINT`: red, green and blue multipliers on screen, such as
+    ///   `1.000 0.585 0.250`; `1.000 1.000 1.000` when red is off
+    /// - `EMBER_TIME_MS`: when Ember asked for this state, in milliseconds
+    ///   since 1970. A command that hands work to another process can use it
+    ///   to drop a request older than one it already applied.
+    public static func environment(red isRed: Bool, redness: Double, at date: Date) -> [String: String] {
+        let tint = isRed ? Tint.redness(redness) : .neutral
+        let clamped = redness.isNaN ? 0 : min(max(redness, 0), 1)
+        return [
+            "EMBER_STATE": isRed ? "red" : "normal",
+            "EMBER_REDNESS": String(format: "%.3f", clamped),
+            "EMBER_TINT": String(format: "%.3f %.3f %.3f", tint.red, tint.green, tint.blue),
+            "EMBER_TIME_MS": String(Int64((date.timeIntervalSince1970 * 1000).rounded())),
+        ]
+    }
 }
 
 /// What's wrong with config.json, phrased for the person or agent fixing it.
