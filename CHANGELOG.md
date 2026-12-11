@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `run` commands get `EMBER_STATE`, `EMBER_REDNESS`, `EMBER_TINT` and
+  `EMBER_TIME_MS`, so they can match the screen's colour. `red` runs again
+  when the slider moves while red is on, and the current state's command
+  runs again after the Mac wakes.
 - Red keeps the brightness another app sets by dimming a monitor's colour
   table, such as Vorssaint or a similar app on a monitor it can't reach over
   DDC. Before, Ember undid the dimming within 3 seconds and the screen

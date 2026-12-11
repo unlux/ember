@@ -65,6 +65,21 @@ light:
 }
 ```
 
+Ember runs `red` again when you move the slider while red is on (once the
+slider rests for 0.4 s), and runs the current state's command again after
+the Mac wakes. Each command gets these environment variables:
+
+| Variable | Value |
+|---|---|
+| `EMBER_STATE` | `red` or `normal` |
+| `EMBER_REDNESS` | the slider, `0.000` to `1.000` |
+| `EMBER_TINT` | red, green and blue multipliers on screen, such as `1.000 0.585 0.250`; `1.000 1.000 1.000` when red is off |
+| `EMBER_TIME_MS` | when Ember asked for this state, in milliseconds since 1970 |
+
+`EMBER_TIME_MS` is for a command that hands its work to another process,
+such as `open -a SomeHelper`: the helper can drop a request older than one
+it already applied.
+
 Commands run one at a time, with no terminal, and get 30 seconds. Ember
 logs each run and any failure:
 
