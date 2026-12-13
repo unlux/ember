@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Scroll over the moon to change the redness: up for more red, down for
+  less. A wheel notch moves it 5%, or about 10% through a smooth-scrolling
+  app such as Mac Mouse Fix. Scrolling up while red is off turns it on
+  from normal colours.
+- The moon fills from the bottom with the redness, and its tooltip shows
+  the percentage.
 - `run` commands get `EMBER_STATE`, `EMBER_REDNESS`, `EMBER_TINT` and
   `EMBER_TIME_MS`, so they can match the screen's colour. `red` runs again
   when the slider moves while red is on, and the current state's command

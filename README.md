@@ -6,6 +6,8 @@ A menu-bar app for late-night work. Click the moon in the menu bar and every
 display fades to red; click it again and colours come back.
 
 - Left click: red on or off. The moon is filled while red is on.
+- Scroll over the moon: up for more red, down for less. Scrolling up while
+  red is off turns it on from normal colours.
 - Right click or Control-click: Red Screen, the Redness slider (0% normal
   to 100% pure red), Follow Schedule with its next change, Open at Login,
   Quit.
