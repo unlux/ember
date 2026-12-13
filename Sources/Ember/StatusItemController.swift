@@ -3,7 +3,7 @@ import EmberCore
 import ServiceManagement
 
 /// The menu-bar icon and its menu. Left click toggles red; right click or
-/// Control-click opens the menu.
+/// Control-click opens the menu; scrolling over it changes the redness.
 @MainActor
 final class StatusItemController: NSObject {
     private let controller: EmberController
@@ -19,6 +19,7 @@ final class StatusItemController: NSObject {
     private let nextItem = NSMenuItem()
     private let problemItem = NSMenuItem()
     private let loginItem = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
+    private var scrollMonitors: [Any] = []
 
     init(controller: EmberController, configProblem: String?) {
         self.controller = controller
@@ -47,21 +48,72 @@ final class StatusItemController: NSObject {
             button.target = self
             button.action = #selector(clicked)
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
-            button.toolTip = "Ember: click to turn the screen red. Right-click for options."
+        }
+        // Scrolling over the icon changes the redness. macOS 27 sends a
+        // scroll over the menu bar to the menu bar's own window, not to
+        // Ember, so a global monitor (scroll events need no permission)
+        // checks whether the pointer is over the icon. The local monitor
+        // covers macOS versions that send the scroll to Ember. An event
+        // reaches one monitor or the other, never both. Only plain values
+        // cross into the main actor; NSEvent isn't Sendable.
+        if let local = NSEvent.addLocalMonitorForEvents(
+            matching: .scrollWheel,
+            handler: { [weak self] event in
+                let change = Self.rednessChange(for: event)
+                let eventWindow = event.windowNumber
+                let handled = MainActor.assumeIsolated {
+                    self?.scrolled(change, if: { window, _ in window.windowNumber == eventWindow }) ?? false
+                }
+                return handled ? nil : event
+            })
+        {
+            scrollMonitors.append(local)
+        }
+        if let global = NSEvent.addGlobalMonitorForEvents(
+            matching: .scrollWheel,
+            handler: { [weak self] event in
+                let change = Self.rednessChange(for: event)
+                let point = NSEvent.mouseLocation
+                MainActor.assumeIsolated {
+                    _ = self?.scrolled(change, if: { window, rect in window.convertToScreen(rect).contains(point) })
+                }
+            })
+        {
+            scrollMonitors.append(global)
         }
         refresh()
     }
 
-    /// Updates the icon. Called by the controller after every change.
+    /// Updates the icon and tooltip. Called by the controller after every
+    /// change, including each step of a scroll.
     func refresh() {
         let isRed = controller.isRed
-        let image = NSImage(
-            systemSymbolName: isRed ? "moon.fill" : "moon",
-            accessibilityDescription: isRed ? "Ember, red on" : "Ember, red off"
-        )
-        image?.isTemplate = true
+        let percent = Int((controller.redness * 100).rounded())
+        let state = isRed ? "red at \(percent)%" : "red off"
+        let image = Self.moon(filled: isRed ? controller.redness : 0)
+        image.accessibilityDescription = "Ember, \(state)"
         item.button?.image = image
+        item.button?.toolTip =
+            "Ember: \(state)\nClick to turn red on or off, scroll to change how red.\nRight-click for options."
         redItem.state = isRed ? .on : .off
+    }
+
+    /// The moon outline, filled from the bottom up to `fraction` (0...1),
+    /// like a glass filling: empty while red is off, full at 100%.
+    private static func moon(filled fraction: Double) -> NSImage {
+        let outline = NSImage(systemSymbolName: "moon", accessibilityDescription: nil) ?? NSImage()
+        let solid = NSImage(systemSymbolName: "moon.fill", accessibilityDescription: nil) ?? outline
+        let level = min(max(fraction, 0), 1)
+        let image = NSImage(size: outline.size, flipped: false) { rect in
+            outline.draw(in: rect)
+            NSGraphicsContext.saveGraphicsState()
+            NSBezierPath(rect: NSRect(x: 0, y: 0, width: rect.width, height: rect.height * level)).addClip()
+            solid.draw(in: rect)
+            NSGraphicsContext.restoreGraphicsState()
+            return true
+        }
+        image.isTemplate = true
+        return image
     }
 
     @objc private func clicked() {
@@ -104,6 +156,26 @@ final class StatusItemController: NSObject {
         item.menu = menu
         item.button?.performClick(nil)
         item.menu = nil
+    }
+
+    /// Applies a scroll if `isOverIcon`, given the icon's window and its
+    /// rect in that window, says it was over the icon. Returns whether it was.
+    private func scrolled(_ change: Double, if isOverIcon: (NSWindow, NSRect) -> Bool) -> Bool {
+        guard let button = item.button, let window = button.window,
+            isOverIcon(window, button.convert(button.bounds, to: nil))
+        else { return false }
+        controller.nudgeRedness(by: change)
+        return true
+    }
+
+    /// Momentum after the fingers lift would keep changing the redness, so
+    /// it counts for nothing; the change stops when the person stops.
+    nonisolated private static func rednessChange(for event: NSEvent) -> Double {
+        guard event.momentumPhase.isEmpty else { return 0 }
+        return RednessScroll.change(
+            deltaY: event.scrollingDeltaY,
+            precise: event.hasPreciseScrollingDeltas,
+            inverted: event.isDirectionInvertedFromDevice)
     }
 
     @objc private func toggleRed() { controller.toggle() }

@@ -102,6 +102,15 @@ final class EmberController {
         }
     }
 
+    /// From scrolling over the menu-bar icon. While red is off the screen
+    /// shows no red, so scrolling up turns red on from 0% rather than
+    /// jumping to the last redness, and scrolling down does nothing.
+    func nudgeRedness(by change: Double) {
+        let target = min(max((isRed ? redness : 0) + change, 0), 1)
+        guard target != (isRed ? redness : 0) else { return }
+        setRedness(target)
+    }
+
     func setFollowsSchedule(_ on: Bool) {
         followsSchedule = on
         defaults.set(on, forKey: Key.followsSchedule)
