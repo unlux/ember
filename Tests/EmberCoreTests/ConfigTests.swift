@@ -74,7 +74,8 @@ import Testing
         let env = StateCommands.environment(red: true, redness: 0.6, at: Date(timeIntervalSince1970: 1_700_000_000.25))
         #expect(env["EMBER_STATE"] == "red")
         #expect(env["EMBER_REDNESS"] == "0.600")
-        #expect(env["EMBER_TINT"] == "1.000 0.585 0.250")
+        // Slider 0.6 is ramp 1 - 0.4^1.5 = 0.747, between orange and deep orange.
+        #expect(env["EMBER_TINT"] == "1.000 0.486 0.125")
         #expect(env["EMBER_TIME_MS"] == "1700000000250")
     }
 

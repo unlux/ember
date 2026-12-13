@@ -12,9 +12,23 @@ import Testing
         #expect(Tint.redness(1) == Tint(red: 1, green: 0, blue: 0))
     }
 
-    @Test func rednessStepsLandExactly() {
-        #expect(Tint.redness(0.4) == Tint(red: 1, green: 0.75, blue: 0.5))
-        #expect(Tint.redness(0.8) == Tint(red: 1, green: 0.45, blue: 0.08))
+    @Test func rampStepsLandExactly() {
+        #expect(Tint.ramp(0.4) == Tint(red: 1, green: 0.75, blue: 0.5))
+        #expect(Tint.ramp(0.8) == Tint(red: 1, green: 0.45, blue: 0.08))
+    }
+
+    @Test func sliderFollowsTheGentleCurve() {
+        // 1 - (1 - 0.75)^1.5 = 0.875: three quarters of the slider reaches
+        // the ramp's 87.5%, where orange turns red.
+        #expect(Tint.redness(0.75) == Tint.ramp(0.875))
+        #expect(Tint.redness(0.5) == Tint.ramp(1 - 0.5 * 0.5.squareRoot()))
+    }
+
+    @Test func curveLeavesMoreSliderForRed() {
+        // The last orange step (ramp 0.8) moves from slider 80% to 66%,
+        // so a third of the slider lies past it instead of a fifth.
+        #expect(Tint.redness(0.65).green > Tint.ramp(0.8).green)
+        #expect(Tint.redness(0.67).green < Tint.ramp(0.8).green)
     }
 
     @Test func moreRednessNeverAddsGreenOrBlue() {
