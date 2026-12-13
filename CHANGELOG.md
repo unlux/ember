@@ -8,6 +8,8 @@
   from normal colours.
 - The moon fills from the bottom with the redness, and its tooltip shows
   the percentage.
+- The Redness slider gives red more room: orange turns red at about 75%
+  instead of 88%. A saved redness below 100% now looks a little redder.
 - `run` commands get `EMBER_STATE`, `EMBER_REDNESS`, `EMBER_TINT` and
   `EMBER_TIME_MS`, so they can match the screen's colour. `red` runs again
   when the slider moves while red is on, and the current state's command
